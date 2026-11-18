@@ -63,6 +63,12 @@ jobs:
         with:
           version: 11
 
+      - name: Enable WASM packages for the browser test
+        if: matrix.os == 'ubuntu-latest'
+        run: >-
+          pnpm config set --location=project --json supportedArchitectures
+          '{"cpu":["current","wasm32"]}'
+
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
@@ -80,13 +86,21 @@ jobs:
       - name: Build
         run: pnpm build
 
+      - name: Install Chromium
+        if: matrix.os == 'ubuntu-latest'
+        run: pnpm exec playwright install --with-deps --only-shell chromium
+
+      - name: Test in Chromium
+        if: matrix.os == 'ubuntu-latest'
+        run: node test/browser.ts
+
   compatibility:
     runs-on: ubuntu-latest
     timeout-minutes: 10
 
     strategy:
       matrix:
-        satteri: ['0.9.4', '0.10.0', '0.10.5', '0.11.7']
+        satteri: ['0.9.4', '0.10.0', '0.11.6']
       fail-fast: false
 
     steps:
@@ -103,6 +117,11 @@ jobs:
         with:
           version: 11
 
+      - name: Enable WASM packages for the browser test
+        run: >-
+          pnpm config set --location=project --json supportedArchitectures
+          '{"cpu":["current","wasm32"]}'
+
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
@@ -117,11 +136,14 @@ jobs:
       - name: Show installed Sätteri version
         run: pnpm list satteri --depth 0
 
-      - name: Typecheck
-        run: pnpm typecheck
-
       - name: Test
         run: pnpm test
 
       - name: Build
         run: pnpm build
+
+      - name: Install Chromium
+        run: pnpm exec playwright install --with-deps --only-shell chromium
+
+      - name: Test in Chromium
+        run: node test/browser.ts

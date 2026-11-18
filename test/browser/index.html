@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Callouts browser smoke test</title>
+  </head>
+  <body>
+    <div id="markdown"></div>
+    <div id="raw-html"></div>
+
+    <script type="module">
+      import { markdownToHtml } from 'satteri'
+      import satteriCallouts from 'satteri-callouts'
+
+      const options = { hastPlugins: [satteriCallouts()] }
+      const markdown = await markdownToHtml(
+        '> [!NOTE]\n> Markdown body',
+        options
+      )
+      const rawHtml = await markdownToHtml(
+        '<blockquote><p>[!NOTE]</p><p>HTML body</p></blockquote>',
+        options
+      )
+
+      document.querySelector('#markdown').innerHTML = markdown.html
+      document.querySelector('#raw-html').innerHTML = rawHtml.html
+    </script>
+  </body>
+</html>
