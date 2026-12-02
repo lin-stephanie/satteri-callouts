@@ -14,6 +14,9 @@ importers:
       hast-util-to-html:
         specifier: ^9.0.5
         version: 9.0.5
+      property-information:
+        specifier: ^7.2.0
+        version: 7.2.0
     devDependencies:
       '@types/hast':
         specifier: ^3.0.5

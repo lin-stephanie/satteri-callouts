@@ -3,27 +3,48 @@ import { readFileSync } from 'node:fs'
 import { fromHtml } from 'hast-util-from-html'
 import { minifyWhitespace } from 'hast-util-minify-whitespace'
 import { toHtml } from 'hast-util-to-html'
-import { markdownToHtml } from 'satteri'
+import { markdownToHtml, type Features } from 'satteri'
 import { test, expect } from 'vitest'
 
 import satteriCallouts from '../src/index.js'
 
 import type { UserOptions } from '../src/types.js'
 
-function run(name: string, options?: UserOptions, fromHtml = false) {
-  test(name, async () => {
-    const inputPath = `./test/fixtures/${name}/input.${fromHtml ? 'html' : 'md'}`
-    const input = readFileSync(inputPath, 'utf8')
-    const result = await markdownToHtml(input, {
-      hastPlugins: [satteriCallouts(options)],
-    })
-    const actual = normalizeHtml(result.html)
-    const expected = normalizeHtml(
-      readFileSync(`./test/fixtures/${name}/output.html`, 'utf8')
-    )
+interface FixtureOptions {
+  inputFormat?: 'md' | 'html'
+  features?: Features
+  skip?: boolean
+  assertHtml?: (html: string) => void
+}
 
-    expect(actual).toBe(expected)
+function run(
+  name: string,
+  options?: UserOptions,
+  fixtureOptions: FixtureOptions = {}
+) {
+  test.skipIf(fixtureOptions.skip ?? false)(name, async () =>
+    expectFixtureOutput(name, options, fixtureOptions)
+  )
+}
+
+async function expectFixtureOutput(
+  name: string,
+  options: UserOptions | undefined,
+  { inputFormat = 'md', features, assertHtml }: FixtureOptions
+) {
+  const inputPath = `./test/fixtures/${name}/input.${inputFormat}`
+  const input = readFileSync(inputPath, 'utf8')
+  const { html } = await markdownToHtml(input, {
+    features,
+    hastPlugins: [satteriCallouts(options)],
   })
+  assertHtml?.(html)
+  const actual = normalizeHtml(html)
+  const expected = normalizeHtml(
+    readFileSync(`./test/fixtures/${name}/output.html`, 'utf8')
+  )
+
+  expect(actual).toBe(expected)
 }
 
 function normalizeHtml(value: string): string {
@@ -37,11 +58,11 @@ run('openOrClose')
 run('readmeExample')
 run('inListItem')
 run('basic', { showIndicator: false })
-run('fromHtml', { showIndicator: false }, true)
 run('collapsibleCallouts', { showIndicator: false })
 run('markdownInTitle', { showIndicator: false })
 run('nestedCallouts', { showIndicator: false })
 run('showIndicator', { aliases: { note: ['n'] } })
+// run('showDefaultTitle', { showDefaultTitle: false })
 run('github', {
   theme: 'github',
   callouts: {
@@ -115,26 +136,98 @@ run('customTags', {
     foldIconTagName: 'span',
   },
 })
-run('customProps', {
-  props: {
-    containerProps(_, type) {
-      const newProps: Record<string, string> = {
-        dir: 'auto',
-        className: 'custom-callout',
-      }
 
-      if (type === 'note')
-        newProps.style =
-          '--callout-color-light: rgb(8, 109, 221); --callout-color-dark: rgb(2, 122, 255);'
+/* Check that custom props are applied correctly. */
+run(
+  'customProps',
+  {
+    props: {
+      containerProps(_, type) {
+        const newProps: Record<string, string | boolean> = {
+          dir: 'auto',
+          className: 'custom-callout',
+          open: false,
+        }
 
-      return newProps
+        if (type === 'note')
+          newProps.style =
+            '--callout-color-light: rgb(8, 109, 221); --callout-color-dark: rgb(2, 122, 255);'
+
+        return newProps
+      },
+      titleProps: { className: ['custom-title-class1', 'custom-title-class2'] },
+      contentProps: { class: 'custom-content-class' },
+      titleIconProps: {
+        class: ['custom-icon-class1', 'custom-icon-class2'],
+        ariaHidden: 'false',
+      },
+      titleTextProps: {},
+      foldIconProps: { 'aria-hidden': 'false' },
     },
-    titleProps: { className: ['custom-title-class1', 'custom-title-class2'] },
-    contentProps: { class: 'custom-content-class' },
-    titleIconProps: {
-      class: ['custom-icon-class1', 'custom-icon-class2'],
-    },
-    titleTextProps: {},
-    foldIconProps: {},
   },
-})
+  {
+    assertHtml(html) {
+      expect(html.match(/ aria-hidden="false"/g)).toHaveLength(5)
+      expect(html.match(/ aria-hidden=/g)).toHaveLength(5)
+    },
+  }
+)
+
+/* Check that Markdown paragraph attributes
+reach the corresponding callout title or body. */
+const markdownAttributeFixtures = {
+  features: { attributes: true },
+  skip: !markdownToHtml('Paragraph {#probe}', {
+    features: { attributes: true },
+  }).html.includes('id="probe"'),
+}
+run(
+  'splitParagraphAttributes',
+  { showIndicator: false },
+  markdownAttributeFixtures
+)
+run(
+  'separateParagraphAttributes',
+  { showIndicator: false },
+  markdownAttributeFixtures
+)
+
+/* Verify that attributes survive conversion and override plugin defaults. */
+run('fromHtml', { showIndicator: false }, { inputFormat: 'html' })
+
+/* Check that configured attributes override source attributes
+and plugin defaults across aliases. */
+run(
+  'attributeOverrides',
+  {
+    showIndicator: false,
+    props: {
+      containerProps: {
+        'id': 'custom',
+        'aria-label': 'Configured',
+        'class': 'shared compact',
+        'className': ['compact', 'extra'],
+        'dataCallout': 'tip',
+      },
+    },
+  },
+  {
+    inputFormat: 'html',
+    assertHtml(html) {
+      expect(html.match(/ aria-label=/g)).toHaveLength(1)
+      expect(html.match(/ data-callout=/g)).toHaveLength(1)
+    },
+  }
+)
+
+/* Guard against treating empty strings and empty arrays differently
+when clearing the default class. */
+test.each([{ class: '' }, { class: [] }, { className: '' }, { className: [] }])(
+  'removes the default class for %j and keeps inherited classes',
+  async (containerProps) =>
+    expectFixtureOutput(
+      'emptyClassOverride',
+      { showIndicator: false, props: { containerProps } },
+      { inputFormat: 'html' }
+    )
+)

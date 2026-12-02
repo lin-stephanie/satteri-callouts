@@ -4,6 +4,12 @@ export type BlockquoteElement = Element & {
   tagName: 'blockquote'
 }
 
+export type CalloutProperties = {
+  [Name in keyof Properties]: Name extends 'className'
+    ? Properties[Name] | string
+    : Properties[Name]
+}
+
 /**
  * Create properties for an element within a callout structure,
  * using the read-only source blockquote node and the callout type.
@@ -11,7 +17,7 @@ export type BlockquoteElement = Element & {
 export type CreateProperties = (
   node: Readonly<BlockquoteElement>,
   type: string
-) => Properties | null
+) => CalloutProperties | null
 
 export interface CalloutConfig {
   /**
@@ -106,34 +112,34 @@ export interface PropsConfig {
    *
    * For collapsible callouts, the outer container element is always fixed as `<details>`.
    */
-  containerProps?: CreateProperties | Properties | null
+  containerProps?: CreateProperties | CalloutProperties | null
 
   /**
    * Properties for the title container element in both **collapsible and non-collapsible** callouts.
    *
    * For collapsible callouts, the outer container element is always fixed as `<summary>`.
    */
-  titleProps?: CreateProperties | Properties | null
+  titleProps?: CreateProperties | CalloutProperties | null
 
   /**
    * Properties for the content container element in both **collapsible and non-collapsible** callouts.
    */
-  contentProps?: CreateProperties | Properties | null
+  contentProps?: CreateProperties | CalloutProperties | null
 
   /**
    * Properties for the title icon container element in both **collapsible and non-collapsible** callouts.
    */
-  titleIconProps?: CreateProperties | Properties | null
+  titleIconProps?: CreateProperties | CalloutProperties | null
 
   /**
    * Properties for the title text container element in both **collapsible and non-collapsible** callouts.
    */
-  titleTextProps?: CreateProperties | Properties | null
+  titleTextProps?: CreateProperties | CalloutProperties | null
 
   /**
    * Properties for the fold icon container element in **collapsible** callouts.
    */
-  foldIconProps?: CreateProperties | Properties | null
+  foldIconProps?: CreateProperties | CalloutProperties | null
 }
 
 interface Options<CalloutConfig, TagsConfig, PropsConfig> {

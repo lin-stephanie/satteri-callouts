@@ -1,4 +1,5 @@
 import { fromHtml } from 'hast-util-from-html'
+import { find, html } from 'property-information'
 
 import { docusaurusCallouts } from './themes/docusaurus/config.js'
 import { githubCallouts } from './themes/github/config.js'
@@ -8,6 +9,7 @@ import { vitepressCallouts } from './themes/vitepress/config.js'
 import type { ElementContent, Element, Text, Properties, Root } from 'hast'
 import type {
   BlockquoteElement,
+  CalloutProperties,
   CreateProperties,
   UserOptions,
   RequiredOptions,
@@ -39,7 +41,7 @@ export const defaultClassNames = {
  * Call a function to get a return value or use the value.
  */
 export function createIfNeeded(
-  value: CreateProperties | Properties | null,
+  value: CreateProperties | CalloutProperties | null,
   node: Readonly<BlockquoteElement>,
   type: string
 ) {
@@ -256,49 +258,82 @@ export function mergeConsecutiveTextNodes(children: ElementContent[]) {
 }
 
 /**
- * Merges user-defined `class` or `className` fields
- * with a default class name, returning a new properties object.
+ * Gets the attribute name for a given property name.
+ */
+function getAttributeName(name: string): string {
+  return (find(html, name)?.attribute ?? name).toLowerCase()
+}
+
+/**
+ * Merges properties for a generated callout element. Configured attributes
+ * override inherited attributes, which override plugin defaults. Aliases for
+ * the same HTML attribute share this precedence.
+ *
+ * @param props - Properties configured for this element (e.g. `containerProps`),
+ *   resolved from the provided object or callback. Use `null` if absent.
+ * @param defaultClassName - The plugin's default class for this element (e.g.
+ *   `callout`). A configured class, including `''` or `[]`, replaces this
+ *   default. Inherited and configured class names are merged and deduplicated.
+ * @param inheritedProps - Properties from the source element, such as the
+ *   original blockquote or its first paragraph.
+ * @param defaultProps - Fallback attributes computed by the plugin, such as
+ *   `data-callout` and `data-collapsible` on the outer container.
+ *
+ * @example
+ * getProperties(
+ *   { id: 'custom', className: ['compact'], dataCallout: 'warning' },
+ *   'callout',
+ *   { id: 'original', className: ['source'] },
+ *   { 'data-callout': 'note' }
+ * )
+ * // { id: 'custom', dataCallout: 'warning', className: ['source', 'compact'] }
  */
 export function getProperties(
-  props: Properties | null,
-  defaultClassName: string
+  props: CalloutProperties | null,
+  defaultClassName: string,
+  inheritedProps?: Readonly<Properties>,
+  defaultProps?: Readonly<Properties>
 ): Properties {
-  const newProps: Properties = props ? { ...props } : {}
+  const attributes = new Map<string, [string, Properties[string]]>()
   const classes = new Set<string>()
 
-  const addClasses = (
-    value: string | number | boolean | Array<string | number>
-  ) => {
-    if (typeof value === 'string') {
-      for (const c of value.split(/\s+/)) {
-        if (c) classes.add(c)
-      }
-    } else if (Array.isArray(value)) {
-      for (const c of value) {
-        if (typeof c === 'string' && c) {
-          classes.add(c)
-        }
+  const addClasses = (value: Properties[string]) => {
+    for (const entry of Array.isArray(value) ? value : [value]) {
+      if (typeof entry !== 'string') continue
+      for (const className of entry.split(/\s+/)) {
+        if (className) classes.add(className)
       }
     }
   }
 
-  if (!newProps.class && !newProps.className) {
+  const overridesClass = Object.entries(props ?? {}).some(
+    ([name, value]) =>
+      (value === '' || Boolean(value)) && getAttributeName(name) === 'class'
+  )
+  if (!overridesClass) {
     classes.add(defaultClassName)
   }
 
-  if (newProps.class !== undefined && newProps.class !== null) {
-    addClasses(newProps.class)
-    delete newProps.class
+  for (const properties of [inheritedProps, props]) {
+    for (const [name, value] of Object.entries(properties ?? {})) {
+      const attribute = getAttributeName(name)
+      if (attribute === 'class') {
+        addClasses(value)
+      } else {
+        attributes.set(attribute, [name, value])
+      }
+    }
   }
 
-  if (newProps.className !== undefined && newProps.className !== null) {
-    addClasses(newProps.className)
-    delete newProps.className
+  attributes.set('class', ['className', [...classes]])
+  for (const [name, value] of Object.entries(defaultProps ?? {})) {
+    const attribute = getAttributeName(name)
+    if (!attributes.has(attribute)) {
+      attributes.set(attribute, [name, value])
+    }
   }
 
-  newProps.className = [...classes]
-
-  return newProps
+  return Object.fromEntries(attributes.values())
 }
 
 /**
@@ -377,15 +412,21 @@ export function getIndicator(
   callouts: Callouts,
   type: string,
   tag: string,
-  props: Properties | null
+  props: CalloutProperties | null
 ): Element | null {
   const indicator = callouts[type]?.indicator
   if (!indicator) return null
 
   const indicatorElement = parseSvgFragment(indicator)
 
-  const properties = getProperties(props, defaultClassNames.titleIcon)
-  properties['aria-hidden'] = 'true'
+  const properties = getProperties(
+    props,
+    defaultClassNames.titleIcon,
+    undefined,
+    {
+      'aria-hidden': 'true',
+    }
+  )
 
   return element(tag, properties, indicatorElement.children as ElementContent[])
 }
@@ -393,14 +434,23 @@ export function getIndicator(
 /**
  * Get fold icon when callout is collapsible.
  */
-export function getFoldIcon(tag: string, props: Properties | null): Element {
+export function getFoldIcon(
+  tag: string,
+  props: CalloutProperties | null
+): Element {
   const icon =
     '<svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"></path></svg>'
 
   const foldIconElement = parseSvgFragment(icon)
 
-  const properties = getProperties(props, defaultClassNames.foldIcon)
-  properties['aria-hidden'] = 'true'
+  const properties = getProperties(
+    props,
+    defaultClassNames.foldIcon,
+    undefined,
+    {
+      'aria-hidden': 'true',
+    }
+  )
 
   return element(tag, properties, foldIconElement.children as ElementContent[])
 }

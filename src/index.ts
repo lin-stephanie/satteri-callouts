@@ -25,7 +25,13 @@ import {
   getFoldIcon,
 } from './utils.js'
 
-import type { Element, ElementContent, Root, RootContent, Text } from 'hast'
+import type {
+  Element,
+  ElementContent,
+  Properties,
+  Root,
+  RootContent,
+} from 'hast'
 import type { RequiredOptions, UserOptions } from './types.js'
 
 /**
@@ -116,6 +122,7 @@ function transformBlockquote(
   const children = node.children.filter((child) => !isBlankText(child))
   firstParagraph.children = handleBrAfterTitle(firstParagraph.children)
   let newChildren: ElementContent[] = [firstParagraph, ...children.slice(1)]
+  let titleSourceProperties: Properties | undefined = firstParagraph.properties
 
   const borderingIndex = findFirstNewline(firstParagraph.children)
 
@@ -136,6 +143,10 @@ function transformBlockquote(
         ...(suffix ? [text(suffix)] : []),
         ...firstParagraph.children.slice(borderingIndex + 1),
       ])
+      if (newParagraph.children.some((child) => !isBlankText(child))) {
+        newParagraph.properties = { ...firstParagraph.properties }
+        titleSourceProperties = undefined
+      }
 
       newChildren = [
         { ...firstParagraph, children: firstParagraphNewChildren },
@@ -211,14 +222,14 @@ function transformBlockquote(
 
   const container = getProperties(
     containerProperties,
-    defaultClassNames.container
+    defaultClassNames.container,
+    node.properties,
+    {
+      'data-callout': revisedType,
+      'data-collapsible': collapsable ? 'true' : 'false',
+      ...(collapsable === '+' ? { open: 'open' } : {}),
+    }
   )
-  container['data-callout'] = revisedType
-  container['data-collapsible'] = collapsable ? 'true' : 'false'
-
-  if (collapsable === '+') {
-    container.open = 'open'
-  }
 
   const fallbackTitle =
     theme === 'github' || theme === 'obsidian'
@@ -261,7 +272,11 @@ function transformBlockquote(
     [
       element(
         collapsable ? 'summary' : nonCollapsibleTitleTagName,
-        getProperties(titleProperties, defaultClassNames.title),
+        getProperties(
+          titleProperties,
+          defaultClassNames.title,
+          titleSourceProperties
+        ),
         titleChildren
       ),
       element(
