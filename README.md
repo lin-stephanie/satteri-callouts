@@ -23,26 +23,12 @@ This plugin adapts the callout behavior and theme conventions from [`rehype-call
 
 ## Installation
 
-This package is [ESM only](https://gist.github.com/sindresorhus/a39789f98801d908bbc7ff3ecc99d99c). In Node.js (version 18+), install with your package manager:
+This package is [ESM only](https://gist.github.com/sindresorhus/a39789f98801d908bbc7ff3ecc99d99c). Its Satteri peer dependency accepts `^0.9.4 || ^0.10.0 || ^0.11.6`.
 
 ```sh
 npm install satteri-callouts
 yarn add satteri-callouts
 pnpm add satteri-callouts
-```
-
-In Deno with [`esm.sh`](https://esm.sh/):
-
-```js
-import satteriCallouts from 'https://esm.sh/satteri-callouts'
-```
-
-In browsers with [`esm.sh`](https://esm.sh/):
-
-```html
-<script type="module">
-  import satteriCallouts from 'https://esm.sh/satteri-callouts?bundle'
-</script>
 ```
 
 ## Usage
@@ -62,11 +48,14 @@ Say `example.md` contains:
 Choose your setup:
 
 <details>
-<summary>Vanilla JS</summary>
+<summary>Node.js</summary>
+
+Use Node.js 18 or later and save the example as `example.mjs`.
 
 ```js
-// example.js
+// example.mjs
 import { readFileSync } from 'node:fs'
+// Install with: `pnpm add satteri`
 import { markdownToHtml } from 'satteri'
 import satteriCallouts from 'satteri-callouts'
 
@@ -91,6 +80,7 @@ console.log(html)
 ```ts
 // astro.config.ts
 import { defineConfig } from 'astro/config'
+// Install with: `pnpm add @astrojs/markdown-satteri`
 import { satteri } from '@astrojs/markdown-satteri'
 import satteriCallouts from 'satteri-callouts'
 
@@ -98,7 +88,7 @@ import satteriCallouts from 'satteri-callouts'
 export default defineConfig({
   markdown: {
     processor: satteri({
-      mdastPlugins: [
+      hastPlugins: [
         // Without options
         satteriCallouts(),
 
@@ -112,7 +102,7 @@ export default defineConfig({
 
 </details>
 
-Run `node example.js` or `pnpm dev`:
+Run `node example.mjs` or `pnpm dev`:
 
 ```html
 <div class="callout" data-callout="note" data-collapsible="false">
@@ -149,13 +139,17 @@ Run `node example.js` or `pnpm dev`:
 
 This plugin also processes blockquote callouts written as raw HTML in Markdown. See the [Example](#example-raw-html-blockquote-callouts) below for usage.
 
+To convert Markdown to HTML in the browser, such as in an online editor or live preview, follow [Satteri's browser setup guide](https://satteri.bruits.org/docs/installation/#browser-usage).
+
 ## API
 
-This package exports no identifiers. The default export is [`satteriCallouts`](#sattericalloutsoptions).
+The default export is [`satteriCallouts`](#sattericalloutsoptions). See [Types](#types) for the named TypeScript exports.
 
 ### `satteriCallouts(options?)`
 
 Creates a Satteri HAST plugin definition. Pass the returned plugin to `markdownToHtml` and `mdxToJs` through `hastPlugins`.
+
+With Sätteri 0.11.6 or later, you can also pass the plugin to `markdownToHast` or `mdxToHast` through `hastPlugins` to get the transformed HAST tree.
 
 ###### Parameters
 
@@ -168,12 +162,14 @@ Configuration (TypeScript type). All options are optional.
 ###### Fields
 
 - `theme` (`'github' | 'obsidian' | 'vitepress' | 'docusaurus'`, default: `'obsidian'`) — default callout set and title casing.
-- `callouts` ([`Record<string, CalloutConfig>`](https://github.com/lin-stephanie/satteri-callouts/blob/main/src/types.ts#L16), default: see [source code](https://github.com/lin-stephanie/satteri-callouts/tree/main/src/themes)) — configure default and custom callout types as key-value pairs, where each key is a callout type using characters ([a-z], [A-Z], [0-9]), underscores (\_), or hyphens (-), and each value specifies its default text and icon, e.g., `{'note': {title: 'custom title'}, 'custom-type': {title: 'new callout', indicator: '<svg ...">...</svg>'}}`.
+- `callouts` ([`Record<string, CalloutConfig>`](https://github.com/lin-stephanie/satteri-callouts/blob/main/src/types.ts#L26), default: see [source code](https://github.com/lin-stephanie/satteri-callouts/tree/main/src/themes)) — configure default and custom callout types as key-value pairs, where each key is a callout type using characters ([a-z], [A-Z], [0-9]), underscores (\_), or hyphens (-), and each value specifies its default text and icon, e.g., `{'note': {title: 'custom title'}, 'custom-type': {title: 'new callout', indicator: '<svg ...">...</svg>'}}`.
 - `aliases` (`Record<string, string[]>`, default: `{}`) — aliases for callout types, e.g., `{'note': ['n'], 'tip': ['t']}`.
 - `showIndicator` (`boolean`, default: `true`) — whether to display type-specific icons before callout titles.
-- `showDefaultTitle` (`boolean`, default: `true`) — whether to display the default callout title when no custom title is provided.
-- `tags` ([`TagsConfig`](https://github.com/lin-stephanie/satteri-callouts/blob/main/src/types.ts#L42), default: all `div`) — HTML tag names for generated callout structure.
-- `props` ([`PropsConfig`](https://github.com/lin-stephanie/satteri-callouts/blob/main/src/types.ts#L103), default: all `null`) — element properties for generated callout structure. Setting `class` or `className` overrides the default class name for that element; see [examples](#examples) below.
+- `tags` ([`TagsConfig`](https://github.com/lin-stephanie/satteri-callouts/blob/main/src/types.ts#L52), default: all `div`) — HTML tag names for generated callout structure.
+- `props` ([`PropsConfig`](https://github.com/lin-stephanie/satteri-callouts/blob/main/src/types.ts#L113), default: all `null`) — attributes for generated callout elements. Each entry accepts an object or a `(blockquote, type) => properties` callback, where `type` is the resolved callout type.
+  - **Source attributes.** The plugin inherits attributes from raw HTML or from Markdown `{...}` syntax when Satteri's `features.attributes` is enabled. See [Satteri's attribute syntax](https://satteri.bruits.org/docs/features/#attributes), [raw HTML inheritance](#example-raw-html-blockquote-callouts), and [Markdown inheritance](#example-inherit-markdown-attributes).
+  - **Classes.** Use `class` or `className` with a space-separated string or an array of strings. Configured classes replace the default class and merge with source classes without duplicates. See [class examples](#example-set-callout-class-names).
+  - **Non-class attributes.** Precedence is configured values > source values > plugin defaults. See [attribute overrides](#example-override-callout-attributes).
 
 ## Styling
 
@@ -262,203 +258,119 @@ This package provides callout styles compatible with [GitHub](https://github.com
 
 ## Examples
 
-### Example: override default class names
+### Example: raw HTML blockquote callouts
 
-The `props` option allows overriding the default class names generated by the plugin. The example from before can be changed like so:
+Use the same `hastPlugins` setup when a Markdown file contains a raw HTML blockquote.
 
-```diff
-import { readFileSync } from 'node:fs'
-import { markdownToHtml } from 'satteri'
-import satteriCallouts from 'satteri-callouts'
-
-const { html } = await markdownToHtml(readFileSync('example.md', 'utf8'), {
--  hastPlugins: [satteriCallouts()],
-+  hastPlugins: [
-+    satteriCallouts({
-+      props: {
-+        titleProps: { class: 'custom-class1' },
-+        contentProps: { className: ['custom-class2', 'custom-class3'] },
-+      },
-+    }),
-+  ],
-})
-
-console.log(html)
+```html
+<blockquote id="source" lang="en" class="source shared" data-callout="warning">
+  <p>[!NOTE]</p>
+  <p>Body</p>
+</blockquote>
 ```
 
-…that would output:
+With `satteriCallouts({ showIndicator: false })`, the outer container inherits the blockquote's attributes.
 
-```diff
-<div class="callout" data-callout="note" data-collapsible="false">
-- <div class="callout-title">
-+ <div class="custom-class1">
-    <div class="callout-title-icon" aria-hidden="true">
-      <!-- svg icon -->
-    </div>
-    <div class="callout-title-text">
-      This is a <em>non-collapsible</em> callout
-    </div>
-  </div>
-- <div class="callout-content">
-+ <div class="custom-class2 custom-class3">
-    <p>Some content is displayed directly!</p>
-  </div>
-</div>
-
-<details class="callout" data-callout="warning" data-collapsible="true">
-- <summary class="callout-title">
-+ <summary class="custom-class1">
-    <div class="callout-title-icon" aria-hidden="true">
-      <!-- svg icon -->
-    </div>
-    <div class="callout-title-text">
-      This is a <strong>collapsible</strong> callout
-    </div>
-    <div class="callout-fold-icon" aria-hidden="true">
-      <!-- svg icon -->
-    </div>
-  </summary>
-- <div class="callout-content">
-+ <div class="custom-class2 custom-class3">
-    <p>Some content shown after opening!</p>
-  </div>
-</details>
-```
-
-### Example: custom attributes for callout elements
-
-The `props` option allows adding custom attributes to elements in generated callouts. The example from before can be changed to add the [`dir: auto`](https://developer.mozilla.org/en-US/docs/Web/HTML/Global_attributes/dir) attribute to the outer container of both collapsible and non-collapsible callouts, and to set a custom color for `'note'` callouts, like so:
-
-```diff
-import { readFileSync } from 'node:fs'
-import { markdownToHtml } from 'satteri'
-import satteriCallouts from 'satteri-callouts'
-
-const { html } = await markdownToHtml(readFileSync('example.md', 'utf8'), {
--  hastPlugins: [satteriCallouts()],
-+  hastPlugins: [
-+    satteriCallouts({
-+      props: {
-+        containerProps(_, type) {
-+          const newProps: Record<string, string> = {
-+            dir: 'auto',
-+          }
-+          if (type === 'note') {
-+            newProps.style = '--rc-color-light:#fc7777; --rc-color-dark:#fa9292;'
-+          }
-+          return newProps
-+        },
-+      },
-+    }),
-+  ],
-})
-
-console.log(html)
-```
-
-…that would output:
-
-```diff
+```html
 <div
-+ dir="auto"
-+ style="--rc-color-light:#fc7777; --rc-color-dark:#fa9292;"
-  class="callout"
-  data-callout="note"
+  id="source"
+  lang="en"
+  data-callout="warning"
+  class="callout source shared"
   data-collapsible="false"
 >
   <div class="callout-title">
-    <div class="callout-title-icon" aria-hidden="true">
-      <!-- svg icon -->
-    </div>
-    <div class="callout-title-text">
-      This is a <em>non-collapsible</em> callout
-    </div>
-  </div>
-  <div class="callout-content">
-    <p>Some content is displayed directly!</p>
-  </div>
-</div>
-
-<details
-+ dir="auto"
-  class="callout"
-  data-callout="warning"
-  data-collapsible="true"
->
-  <summary class="callout-title">
-    <div class="callout-title-icon" aria-hidden="true">
-      <!-- svg icon -->
-    </div>
-    <div class="callout-title-text">
-      This is a <strong>collapsible</strong> callout
-    </div>
-    <div class="callout-fold-icon" aria-hidden="true">
-      <!-- svg icon -->
-    </div>
-  </summary>
-  <div class="callout-content">
-    <p>Some content shown after opening!</p>
-  </div>
-</details>
-```
-
-### Example: raw HTML blockquote callouts
-
-`example.md` can contain blockquote callouts written directly as raw HTML:
-
-```md
-<blockquote>
-  <p>[!note]</p>
-  <p>This is the content!</p>
-</blockquote>
-
-<blockquote>
-  <p>[!TIP] This is a tip callout</p>
-  <p>This is the content!</p>
-</blockquote>
-```
-
-Process it with the same Satteri setup:
-
-```js
-import { readFileSync } from 'node:fs'
-import { markdownToHtml } from 'satteri'
-import satteriCallouts from 'satteri-callouts'
-
-const { html } = await markdownToHtml(readFileSync('example.md', 'utf8'), {
-  hastPlugins: [satteriCallouts()],
-})
-
-console.log(html)
-```
-
-…that would output:
-
-```html
-<div class="callout" data-callout="note" data-collapsible="false">
-  <div class="callout-title">
-    <div class="callout-title-icon" aria-hidden="true">
-      <!-- svg icon -->
-    </div>
     <div class="callout-title-text">Note</div>
   </div>
   <div class="callout-content">
-    <p>This is the content!</p>
-  </div>
-</div>
-
-<div class="callout" data-callout="tip" data-collapsible="false">
-  <div class="callout-title">
-    <div class="callout-title-icon" aria-hidden="true">
-      <!-- svg icon -->
-    </div>
-    <div class="callout-title-text">This is a tip callout</div>
-  </div>
-  <div class="callout-content">
-    <p>This is the content!</p>
+    <p>Body</p>
   </div>
 </div>
 ```
+
+### Example: inherit Markdown attributes
+
+This example requires a supported Satteri version starting at `0.11.6`. Enable `features: { attributes: true }`. The first callout below uses an empty quote line to put the title and body in separate paragraphs. The second keeps them in one paragraph.
+
+```md
+> [!NOTE] Separate paragraphs {#heading .featured}
+>
+> Body {#body .lead}
+
+> [!NOTE] Shared paragraph
+> Body {#shared-body .lead}
+```
+
+The following HTML uses `satteriCallouts({ showIndicator: false })` to keep the output short.
+
+```html
+<div class="callout" data-callout="note" data-collapsible="false">
+  <div id="heading" class="callout-title featured">
+    <div class="callout-title-text">Separate paragraphs</div>
+  </div>
+  <div class="callout-content">
+    <p id="body" class="lead">Body</p>
+  </div>
+</div>
+
+<div class="callout" data-callout="note" data-collapsible="false">
+  <div class="callout-title">
+    <div class="callout-title-text">Shared paragraph</div>
+  </div>
+  <div class="callout-content">
+    <p id="shared-body" class="lead">Body</p>
+  </div>
+</div>
+```
+
+### Example: set callout class names
+
+Apply each `containerProps` object below to the [raw HTML blockquote example](#example-raw-html-blockquote-callouts), whose source classes are `source shared`.
+
+| `containerProps`                                                  | Output `class`                   |
+| ----------------------------------------------------------------- | -------------------------------- |
+| Omitted, or `{ class: null }`                                     | `callout source shared`          |
+| `{ class: 'compact featured' }`                                   | `source shared compact featured` |
+| `{ class: 'shared compact', className: ['compact', 'featured'] }` | `source shared compact featured` |
+| `{ class: '' }` or `{ className: [] }`                            | `source shared`                  |
+| `{ className: ['callout', 'compact'] }`                           | `source shared callout compact`  |
+
+### Example: override callout attributes
+
+This configuration applies to the same [raw HTML blockquote](#example-raw-html-blockquote-callouts). The callback customizes Note callouts.
+
+```js
+const callouts = satteriCallouts({
+  props: {
+    containerProps(_, type) {
+      if (type !== 'note') return null
+
+      return {
+        id: 'custom',
+        lang: null,
+        dataCallout: 'tip',
+        dir: 'auto',
+        style: '--rc-color-light:#fc7777; --rc-color-dark:#fa9292;',
+      }
+    },
+  },
+})
+```
+
+Pass `callouts` in `hastPlugins` to get the following outer tag.
+
+```text
+<div
+  id="custom"
+  data-callout="tip"
+  dir="auto"
+  style="--rc-color-light:#fc7777; --rc-color-dark:#fa9292;"
+  class="callout source shared"
+  data-collapsible="false"
+>
+```
+
+The configured ID replaces the source ID, and `lang` is removed. `dataCallout` replaces the source `data-callout="warning"`, which itself took precedence over the plugin default `note`. This can change how a theme styles the callout. The title and icon still come from `[!NOTE]`.
 
 ## Types
 
