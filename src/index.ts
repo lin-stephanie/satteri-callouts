@@ -1,10 +1,6 @@
 import { fromHtml } from 'hast-util-from-html'
 import { toHtml } from 'hast-util-to-html'
-import {
-  defineHastPlugin,
-  type HastNode,
-  type HastPluginDefinition,
-} from 'satteri'
+import { defineHastPlugin } from 'satteri'
 
 import {
   calloutRegex,
@@ -32,7 +28,7 @@ import type {
   Root,
   RootContent,
 } from 'hast'
-import type { RequiredOptions, UserOptions } from './types.js'
+import type { RequiredOptions, UserOptions, RawHtmlNode } from './types.js'
 
 /**
  * Create a Satteri HAST plugin for rendering themed callouts (admonitions/alerts).
@@ -42,7 +38,7 @@ import type { RequiredOptions, UserOptions } from './types.js'
  *
  * @see https://github.com/lin-stephanie/satteri-callouts
  */
-function satteriCallouts(options?: UserOptions): HastPluginDefinition {
+function satteriCallouts(options?: UserOptions) {
   const config = getConfig(options)
   const aliasMap = expandCallouts(config.callouts, config.aliases)
 
@@ -56,7 +52,7 @@ function satteriCallouts(options?: UserOptions): HastPluginDefinition {
       },
     },
 
-    raw(node: Readonly<Extract<HastNode, { type: 'raw' }>>) {
+    raw(node: Readonly<RawHtmlNode>): RawHtmlNode | undefined {
       if (!node.value.includes('[!') || !/<blockquote\b/i.test(node.value)) {
         return
       }

@@ -1,7 +1,11 @@
-import type { Element, Properties } from 'hast'
+import type { Element, Literal, Properties } from 'hast'
 
 export type BlockquoteElement = Element & {
   tagName: 'blockquote'
+}
+
+export interface RawHtmlNode extends Literal {
+  type: 'raw'
 }
 
 export type CalloutProperties = {
