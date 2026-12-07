@@ -22,19 +22,19 @@ function run(
   options?: UserOptions,
   fixtureOptions: FixtureOptions = {}
 ) {
-  test.skipIf(fixtureOptions.skip ?? false)(name, async () =>
+  test.skipIf(fixtureOptions.skip ?? false)(name, () => {
     expectFixtureOutput(name, options, fixtureOptions)
-  )
+  })
 }
 
-async function expectFixtureOutput(
+function expectFixtureOutput(
   name: string,
   options: UserOptions | undefined,
   { inputFormat = 'md', features, assertHtml }: FixtureOptions
 ) {
   const inputPath = `./test/fixtures/${name}/input.${inputFormat}`
   const input = readFileSync(inputPath, 'utf8')
-  const { html } = await markdownToHtml(input, {
+  const { html } = markdownToHtml(input, {
     features,
     hastPlugins: [satteriCallouts(options)],
   })
@@ -224,10 +224,11 @@ run(
 when clearing the default class. */
 test.each([{ class: '' }, { class: [] }, { className: '' }, { className: [] }])(
   'removes the default class for %j and keeps inherited classes',
-  async (containerProps) =>
+  (containerProps) => {
     expectFixtureOutput(
       'emptyClassOverride',
       { showIndicator: false, props: { containerProps } },
       { inputFormat: 'html' }
     )
+  }
 )
